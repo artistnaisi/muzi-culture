@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>木子文化 · 星云与星海</title>
+  <style>
+    html { background: #020a12; scrollbar-width: none; overflow-anchor: none; }
+    ::-webkit-scrollbar { display: none; }
+    body { margin: 0; background: #020a12; }
+    /* Only the first screen travels with the document. */
+    .hero {
+      position: absolute; inset: 0 0 auto; height: 100vh; height: 100dvh;
+      overflow: hidden; pointer-events: none;
+      --edge: linear-gradient(#000 0% 72%, #000e 76%, #0007 82%, #0002 89%, transparent 99%);
+      -webkit-mask-image: var(--edge); mask-image: var(--edge);
+    }
+    video { width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 50%; }
+    .horizon, canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    /* Keep particle positions stable when a mobile browser hides its address bar. */
+    canvas { height: 100lvh; }
+    .horizon {
+      background:
+        radial-gradient(ellipse max(20vw, 22vh) 21% at 50% 103%,
+          #003167e6, #002e5dc4 22%, #00294e80 44%, #0026473a 65%, #0024420d 85%, #00244200),
+        radial-gradient(ellipse max(43vw, 43vh) 30% at 50% 105%,
+          #00356896, #00305c7c 25%, #002c514b 48%, #00264421 69%, #00223c08 86%, #00223c00);
+      mix-blend-mode: screen;
+    }
+    /* A separate first-screen layer keeps the video's bottom fade off the paths. */
+    #orbits {
+      position: absolute; inset: 0 0 auto; display: block; width: 100%;
+      height: 100vh; height: 100dvh; overflow: hidden; pointer-events: none;
+      opacity: .65;
+    }
+    .headline {
+      position: absolute; inset: 0 0 auto; height: 100vh; height: 100dvh;
+      margin: 0; pointer-events: none; user-select: none;
+    }
+    .headline span {
+      position: absolute; top: 4.72%; pointer-events: auto;
+      width: max(7.9%, 42px);
+    }
+    .headline img {
+      display: block; width: 100%; pointer-events: none;
+      transition: transform 480ms cubic-bezier(.2,.72,.22,1);
+    }
+    .discover { left: 3.19%; }
+    .fun { left: 45.1%; transform: translateX(-50%); }
+    .headline .world { right: 3.07%; width: max(11.66%, 62px); }
+    .discover img { transform-origin: left center; }
+    .world img { transform-origin: right center; }
+    @media (hover: hover) and (pointer: fine) {
+      .headline span:hover img { transform: scale(1.14); }
+      .headline:has(.discover:hover) .fun img { transform: translateX(1.52vw); }
+      .headline:has(.fun:hover) .world img { transform: translateX(.65vw); }
+      .headline:has(.world:hover) .fun img { transform: translateX(-1.52vw); }
+      .headline:has(.fun:hover) .discover img { transform: translateX(-.65vw); }
+      .headline:has(.discover:hover) .world img { transform: translateX(.38vw); }
+      .headline:has(.world:hover) .discover img { transform: translateX(-.38vw); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .headline img { transition: none; }
+    }
+    .muzi-name {
+      position: absolute; right: 2.76%; top: 50vh; top: 50dvh;
+      transform: translateY(-50%); width: max(21.04vw, 136px);
+      aspect-ratio: 404 / 99; user-select: none;
+    }
+    .muzi-name img { display: block; width: 100%; pointer-events: none; }
+    .muzi-name canvas {
+      position: absolute; inset: -32.3232% auto auto -5.9406%;
+      width: 111.8812%; height: 164.6465%; pointer-events: none;
+    }
+    .muzi-name.is-live img { opacity: 0; }
+    :root { --page: 1080px; --stage: min(100dvh, var(--page)); }
+    .space { height: calc(5 * var(--page)); outline: none; }
+    .closing {
+      position:relative; margin:0 5.55%; border-top:1px solid #d8e7f42b;
+      display:flex; align-items:flex-start; gap:clamp(48px,8vw,160px);
+      padding:clamp(30px,2.8vw,52px) 0 clamp(46px,4vw,80px);
+      font:400 clamp(13px,.94vw,16px)/1.8 Arial,"Microsoft YaHei",sans-serif;
+      color:#bec8d1; letter-spacing:.035em;
+    }
+    .closing small {
+      display:block; font:400 .84em/1.65 Arial,sans-serif; color:#8997a5;
+      letter-spacing:.04em; margin-top:.45em;
+    }
+    .closing nav { display:grid; gap:3px; }
+    .closing a, .return-top { color:inherit; text-decoration:none; }
+    .return-top {
+      margin-left:auto; background:none; padding:0; cursor:pointer;
+      display:grid; place-items:center; width:44px; height:44px;
+      border:1px solid currentColor; border-radius:50%;
+    }
+    .closing :is(a,button):is(:hover,:focus-visible) { color:white; }
+    @media (max-width:640px) {
+      .closing { flex-wrap:wrap; gap:24px 12px; font-size:12px; }
+      .closing nav { order:1; width:100%; display:flex; gap:2em; }
+    }
+    .page-run {
+      position: absolute; inset: 0 0 auto; height: var(--page);
+      pointer-events: none; user-select: none;
+    }
+    .page-run.green { height: calc(3 * var(--page)); }
+    .page-run.titles { height: calc(5 * var(--page)); }
+    .page-run.fifth { top: calc(4 * var(--page)); }
+    .volumes {
+      position:absolute; inset:26% 0 11%; overflow:hidden; pointer-events:auto;
+      touch-action:pan-y pinch-zoom; cursor:grab; outline-offset:-3px;
+    }
+    .volumes:active { cursor:grabbing; }
+    .volumes canvas { position:absolute; inset:0; width:100%; height:100%; }
+    .volumes.is-rendered .volume { display:none; }
+    /* Lightweight fallback for browsers without WebGL. */
+    .volume {
+      position:absolute; left:50%; top:50%; margin:-200px 0 0 -160px;
+      width:320px; height:400px; transform-style:preserve-3d; pointer-events:none;
+    }
+    .volume i { position:absolute; inset:0; backface-visibility:hidden; }
+    .volume .front,.volume .back {
+      border-radius:1px;
+      background:linear-gradient(90deg,#c6c9c9,#f6f6f4 1.5%,#e3e4e2 3.8%,#c5c7c5 4.6%,#fafafa 5.5%,transparent 7%),
+        linear-gradient(123deg,#fff,#edeeec 65%,#d6d9da);
+      box-shadow:inset 0 0 2px #fff;
+      transform:translateZ(22px);
+    }
+    .volume .back {
+      transform:rotateY(180deg) translateZ(22px);
+      background:linear-gradient(270deg,#babdbd,#e4e5e4 2%,#bfc2c2 4.6%,#e2e4e3 5.4%,transparent 7%),
+        linear-gradient(135deg,#e5e7e6,#bec4c5);
+    }
+    /* Extend edge faces past the cover planes to seal subpixel seams. */
+    .volume .spine { width:45.5px; left:137.25px; }
+    .volume .spine {
+      transform:rotateY(-90deg) translateZ(160px);
+      background:linear-gradient(90deg,#b7b9b8,#989a99 14%,#b6b8b7 68%,#dadbd9 93%,#f2f2ef);
+    }
+    .volume .paper {
+      width:36px; left:142px; top:6px; bottom:6px;
+      transform:rotateY(90deg) translateZ(153px);
+      background:linear-gradient(90deg,#6669,transparent 15%,#fff3 55%,#5555),
+        repeating-linear-gradient(90deg,#b7bbba,#edefed 1px,#c3c7c6 2.4px);
+      box-shadow:inset 3px 0 #f6f7f5,inset -3px 0 #eee,inset 0 0 6px #454b5080;
+    }
+    .volume .head,.volume .tail {
+      height:36px; top:182px; right:7px;
+      background:repeating-linear-gradient(#babdbc,#e9ebe8 2px);
+      transform:rotateX(90deg) translateZ(194px);
+    }
+    .volume .tail { transform:rotateX(-90deg) translateZ(194px); }
+    .volume .board { position:absolute; inset:0; transform-style:preserve-3d; }
+    .volume .board::before,.volume .board::after {
+      content:""; position:absolute; inset:0; background:#d6d6d3;
+      transform:translateZ(17.5px);
+    }
+    .volume .board::after { left:157.5px; width:5px; transform:translateZ(19.8px) rotateY(90deg) translateZ(160px); }
+    .volume .reverse { transform:scaleZ(-1); }
+    .products-title { top: 3.88889%; }
+    .page-run.fourth { top: calc(3 * var(--page)); }
+    .partner-title { top: 4.35185%; }
+    .partner-cn { top: calc(4.35185% + 6.354167vw); }
+    #brand-ball {
+      position: absolute; inset: 54% auto auto 52%;
+      transform: translate(-50%,-50%); width: min(90vw, calc(var(--stage) * .87));
+      height: auto; aspect-ratio: 1; clip-path: circle(49%);
+      pointer-events: auto; cursor: grab; touch-action: pan-y;
+    }
+    #brand-ball:active { cursor: grabbing; }
+    @media (min-aspect-ratio: 17/10) { #brand-ball { left: 55%; } }
+    .page-run > .stage {
+      position: sticky; top: 0; height: var(--stage);
+    }
+    .stage .headline { height: 100%; }
+    .stage .muzi-name { top: 50%; pointer-events: auto; }
+    .page-run > #orbits { position: sticky; height: var(--stage); }
+    .type {
+      position: absolute; display: block; width: calc(var(--w) * 100% / 1920);
+      left: calc(var(--x) * 100% / 1920);
+    }
+    .culture { top: 4.7222%; }
+    .page-run.third { top: calc(2 * var(--page)); }
+    .third .intro { top: 34.16667%; }
+    .about-title { top: 3.7963%; }
+    #scramble { position: absolute; inset: 3.7963% auto auto 5.20833%; width: 52.8125%; height: auto; }
+    .project { top: calc(4.7222% + 10.78125vw); }
+    .muzi { top: calc(50% - .15625vw); }
+    .copyright {
+      top: calc(50% - max(2.58vw, 16.66px) - .08vw);
+      transform: translateY(-50%);
+    }
+    .mark {
+      position: absolute; left: 49.17%; top: 51.57%;
+      transform: translate(-50%, -50%); width: min(14.32vw, 27vh);
+      aspect-ratio: 1; pointer-events: auto;
+    }
+    .mark svg { display: block; width: 100%; height: 100%; }
+    .mark > canvas {
+      position: absolute; inset: -25% auto auto -25%;
+      width: 150%; height: 150%; pointer-events: none;
+    }
+    .mark-glass {
+      position:absolute; inset:0;
+    }
+    .glass-rim, .glass-face { position:absolute; inset:0; }
+    .glass-rim { mask:url(#rim-mask); }
+    .glass-face { clip-path:url(#glass-pane); }
+    .mark-glass img {
+      position:absolute; left:-9.74%; top:-13.61%; width:119.47%; height:131.12%;
+      filter:url(#glass-reflections);
+    }
+    .glass-rim canvas { position:absolute; inset:0; width:100%; height:100%; }
+    .glass-rim.lit img { visibility:hidden; }
+    .glass-face::before, .glass-face::after {
+      content:""; position:absolute; inset:-50%;
+      background:radial-gradient(ellipse 49% 32% at 50% 100%,
+        transparent 93%, #bdfff71a 98%, #e6ffff80 100%, #bcfaff42 102%, transparent 144%);
+      transform-origin:50% 100%;
+      animation:glass-wave 12s ease-in-out infinite alternate;
+    }
+    .glass-face::after {
+      background:radial-gradient(ellipse 38% 44% at 50% 0%,
+        transparent 72%, #dcfcff14 94%, #ffffff70 99%, #c7edff38 100%, transparent 121%);
+      transform-origin:50% 0%;
+      animation:glass-swell 9s ease-in-out infinite alternate;
+    }
+    @keyframes glass-wave {
+      0% { transform:translate(-23%,-26%) rotate(-31deg); opacity:.45; }
+      50% { transform:translate(-4%,-16%) rotate(-14deg); opacity:.9; }
+      100% { transform:translate(21%,-5%) rotate(13deg); opacity:.38; }
+    }
+    @keyframes glass-swell {
+      from { transform:translate(-24%,-7%) rotate(-39deg); opacity:.85; }
+      to { transform:translate(13%,6%) rotate(-11deg); opacity:.28; }
+    }
+    @media (prefers-reduced-motion:reduce) {
+      .glass-face::before, .glass-face::after { animation-play-state:paused; }
+    }
+    .mark.is-soft > svg, .mark.has-glass > svg, .mark.has-glass > canvas,
+    .mark:not(.has-glass) .mark-glass, .mark.is-over .mark-glass { opacity:0; }
+    .mark.has-glass.is-over > canvas { opacity:1; }
+    .mark > svg, .mark > canvas, .mark-glass {
+      transform: scale(1);
+      transition: transform .38s cubic-bezier(.2,.7,.3,1), opacity .48s ease-in-out;
+      pointer-events: none;
+    }
+    .mark.is-over > svg, .mark.is-over > canvas, .mark.is-over .mark-glass {
+      transform: scale(1.065);
+      transition: transform .55s cubic-bezier(.23,1.8,.38,1), opacity .32s ease-in-out;
+    }
+    .year { bottom: 5.5556%; }
+    .services { bottom: calc(5.5556% + .10417vw); }
+    .company { bottom: calc(5.5556% - .20833vw); }
+    .page-run.second, .page-run.corners { top: var(--page); }
+    .page-run.corners { height: calc(4 * var(--page)); }
+    .corners .badge { top: 4.7222%; }
+    .second .company-small { top: 55.185185%; }
+    .second .statement { top: 31.2037%; }
+    .corners .folio { bottom: 3.8889%; }
+    #gather { height: var(--stage); mix-blend-mode: screen; }
+  </style>
+</head>
+<body>
+  <div class="page-run"><div class="hero stage" aria-hidden="true">
+    <video muted autoplay loop playsinline disablepictureinpicture preload="auto"
+      poster="nebula-clear.webp" src="nebula-clear.mp4"></video>
+  </div></div>
+  <main class="space" tabindex="-1" aria-label="木子文化首页"></main>
+  <div class="horizon" aria-hidden="true"></div>
+  <canvas aria-hidden="true"></canvas>
+  <div class="page-run">
+  <svg id="orbits" aria-hidden="true" preserveAspectRatio="none" data-name="图层 1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1920 1080">
+  <defs>
+    <style>
+      .orbit-cls-1 {
+        opacity: .85;
+      }
+
+      .orbit-cls-2 {
+        mask: url(#orbit-mask);
+      }
+
+      .orbit-cls-3 {
+        fill: none;
+        stroke: #fff;
+        stroke-miterlimit: 10;
+        stroke-width: .75px;
+      }
+
+      .orbit-cls-4 {
+        fill: #fff;
+        opacity: .81;
+      }
+
+      .orbit-cls-5 {
+        fill: url(#_未命名的渐变_21);
+      }
+    </style>
+    <radialGradient id="_未命名的渐变_21" data-name="未命名的渐变 21" cx="946.02" cy="518.85" fx="946.02" fy="518.85" r="518.22" gradientTransform="translate(3.36 199.63) rotate(.61) scale(1 .6)" gradientUnits="userSpaceOnUse">
+      <stop offset=".43" stop-color="#000"/>
+      <stop offset=".47" stop-color="#111"/>
+      <stop offset=".54" stop-color="#3e3e3e"/>
+      <stop offset=".65" stop-color="#878787"/>
+      <stop offset=".78" stop-color="#ebebeb"/>
+      <stop offset=".8" stop-color="#fff"/>
+    </radialGradient>
+    <mask id="orbit-mask" x="-58.99" y="-13.35" width="2051.13" height="1091.81" maskUnits="userSpaceOnUse">
+      <rect class="orbit-cls-5" x="-58.99" y="-13.35" width="2051.13" height="1091.81"/>
+    </mask>
+  </defs>
+  <g class="orbit-cls-2">
+    <g class="orbit-cls-1">
+      <ellipse class="orbit-cls-3" cx="454.08" cy="530.17" rx="491.94" ry="518.97"/>
+      <ellipse class="orbit-cls-3" cx="636.81" cy="530.17" rx="309.21" ry="518.97"/>
+      <ellipse class="orbit-cls-3" cx="700.05" cy="530.17" rx="245.97" ry="518.97"/>
+      <ellipse class="orbit-cls-3" cx="1081.51" cy="530.17" rx="135.49" ry="518.97"/>
+      <ellipse class="orbit-cls-3" cx="1320.33" cy="530.17" rx="374.31" ry="518.97"/>
+      <ellipse class="orbit-cls-3" cx="1445.38" cy="530.17" rx="499.36" ry="518.97"/>
+      <circle class="orbit-cls-4" cx="370.44" cy="267.44" r="9.92"/>
+      <circle class="orbit-cls-4" cx="17.3" cy="768.57" r="9.92"/>
+      <circle class="orbit-cls-4" cx="329.03" cy="579.36" r="9.92"/>
+      <circle class="orbit-cls-4" cx="892.78" cy="207.59" r="9.92"/>
+      <circle class="orbit-cls-4" cx="492.3" cy="810.22" r="9.92"/>
+      <circle class="orbit-cls-4" cx="1209.59" cy="350.48" r="9.92"/>
+      <circle class="orbit-cls-4" cx="998.19" cy="939.07" r="9.92"/>
+      <circle class="orbit-cls-4" cx="1029.73" cy="50.81" r="9.92"/>
+      <circle class="orbit-cls-4" cx="1564.86" cy="140.42" r="9.92"/>
+      <circle class="orbit-cls-4" cx="1631.92" cy="817.82" r="9.92"/>
+      <circle class="orbit-cls-4" cx="1618.5" cy="221.95" r="9.92"/>
+      <circle class="orbit-cls-4" cx="1819.12" cy="185.75" r="9.92"/>
+      <circle class="orbit-cls-4" cx="476.16" cy="740.46" r="9.92"/>
+    </g>
+  </g>
+</svg>
+  </div>
+  <!-- Artwork from artboard 01. White lettering sits above the green type. -->
+  <div class="page-run titles">
+    <div class="stage">
+      <img class="type culture" style="--x:100;--w:770" src="cover-culture.svg" alt="culture">
+      <img class="type about-title" style="--x:106;--w:926;display:none" src="cover-about.png" alt="About us">
+      <img class="type partner-title" style="--x:139;--w:821;display:none" src="cover-partner.png" alt="Partner">
+      <img class="type products-title" style="--x:139;--w:975;display:none" src="cover-products.png" alt="Products">
+      <canvas id="scramble" width="2028" height="360" hidden aria-hidden="true"></canvas>
+    </div>
+  </div>
+  <div class="page-run green">
+    <div class="stage">
+      <img class="type muzi" style="--x:1370;--w:499" src="cover-muzi.svg" alt="muzi">
+      <img class="type year" style="--x:110;--w:395" src="cover-year.svg" alt="2027">
+    </div>
+  </div>
+  <canvas id="gather" aria-hidden="true" hidden></canvas>
+  <div class="page-run corners">
+    <div class="stage">
+      <img class="type badge" style="--x:1770;--w:99" src="cover-badge.png" alt="木子文化">
+      <img class="type folio" style="--x:1504;--w:312" src="cover-folio.png" alt="© 2027">
+    </div>
+  </div>
+  <section class="page-run second" aria-label="公司定位">
+    <div class="stage">
+      <img class="type company-small" style="--x:172;--w:316.78" src="cover-company.svg" alt="苏州木子邑文化传播有限公司 SUZHOU MUZIYI CULTURE Communication Co., Ltd 2027">
+      <img class="type statement" style="--x:236;--w:1320" src="cover-statement.png" alt="家庭线下互动娱乐产业专家">
+    </div>
+  </section>
+  <section id="about" class="page-run third" aria-label="关于我们">
+    <div class="stage">
+      <img class="type intro" style="--x:272;--w:760" src="cover-intro.png" alt="苏州木子邑文化传播有限公司，持续为华润置地、中粮集团、龙湖集团、阿里巴巴集团、城市文旅及政府等国内家庭提供线下专业服务，是国内领先的家庭线下互动营销专家。公司不断拓展与融合全链服务的优质资源。公司业务覆盖13个省市，先后为百余家购物中心提供整体创意营销服务，创意方案累积影响近亿人次。">
+    </div>
+  </section>
+  <section id="partners" class="page-run fourth" aria-label="合作伙伴">
+    <div class="stage">
+      <img class="type partner-cn" style="--x:201;--w:364" src="cover-partners-cn.png" alt="合作伙伴">
+      <img id="brand-sheet" src="cover-brands.png" hidden alt="">
+      <canvas id="brand-ball" role="img" aria-label="合作伙伴标志球，可拖动旋转"></canvas>
+    </div>
+  </section>
+  <section id="products" class="page-run fifth" aria-label="企业产品">
+    <div class="stage">
+      <img class="type partner-cn" style="--x:201;--w:364" src="cover-products-cn.png" alt="企业产品">
+      <div class="volumes" role="group" tabindex="0" aria-label="企业产品，左右拖动或使用左右方向键切换"></div>
+    </div>
+  </section>
+  <div class="page-run white">
+  <div class="stage">
+    <img class="type project" style="--x:59;--w:824" src="cover-title.svg" alt="2027 CORPORATE PROJECT PRESENTATION">
+    <img class="type copyright" style="--x:1867;--w:29" src="cover-copyright.svg" alt="©">
+    <div class="mark" role="img" aria-label="木子文化标志">
+      <svg id="muzi-outline" viewBox="1092.44 361.86 441.31 441.31" aria-hidden="true">
+        <defs>
+          <!-- Lift the prematted highlights and discard the dark surround. -->
+          <filter id="glass-reflections" color-interpolation-filters="sRGB">
+            <feColorMatrix values=".8 0 0 0 .25  0 .77 0 0 .37  0 0 .76 0 .38  .32 .84 .34 0 -.065"/>
+          </filter>
+          <!-- Keep only the fixed bevel. The two internal reflections move independently. -->
+          <clipPath id="glass-pane" clipPathUnits="objectBoundingBox">
+            <path id="pane-shape" d="M.04 .19 Q.04 .075 .15 .047 Q.215 .03 .28 .092 L.668 .482 Q.708 .515 .708 .46 V.308 Q.69 .264 .662 .31 V.41 L.526 .28 L.737 .077 Q.792 .026 .867 .05 Q.96 .08 .96 .19 V.82 Q.96 .933 .846 .955 Q.78 .966 .724 .91 L.32 .49 Q.276 .459 .276 .51 V.694 Q.3 .739 .324 .69 V.56 L.459 .698 L.255 .918 Q.199 .975 .127 .947 Q.04 .92 .04 .814 Z"/>
+          </clipPath>
+          <mask id="rim-mask" maskContentUnits="objectBoundingBox">
+            <rect width="1" height="1" fill="white"/>
+            <use href="#pane-shape" fill="black"/>
+          </mask>
+        </defs>
+        <path fill="white" d="M1468.44,362.02c5.92,1.32,12,2.17,17.73,4.06,21.85,7.19,36.39,21.91,43.91,43.62,2.85,8.22,3.68,16.66,3.67,25.32-.06,99.53.06,199.06-.12,298.59-.04,22.52-9.06,41.3-27.16,54.92-28.38,21.37-66.44,18.54-92.36-7.44-32.36-32.44-64.83-64.78-97.23-97.18-1.1-1.1-2-2.4-4.04-4.89-1.26,2.01-1.87,3.54-2.94,4.61-32.66,32.7-65.14,65.57-98.13,97.93-21.64,21.23-47.54,27.13-75.78,15.87-25.78-10.27-39.57-30.59-42.85-58.06-.13-1.12-.46-2.22-.7-3.34,0-102.55,0-205.1,0-307.66,1.38-6.26,2.2-12.71,4.23-18.75,7.34-21.86,22.13-36.54,44.12-43.65,5.61-1.82,11.54-2.68,17.32-3.97,2.61,0,5.21,0,7.82,0,.59.22,1.17.57,1.78.63,17.68,1.71,32.56,9.07,45.08,21.63,32.44,32.53,64.99,64.96,97.5,97.43.98.98,2.01,1.91,3.58,3.4,1.11-1.4,1.97-2.73,3.07-3.83,32.95-32.95,65.9-65.89,98.89-98.8,7.97-7.95,17.34-13.67,28.23-16.66,5.46-1.5,11.05-2.54,16.58-3.79,2.61,0,5.21,0,7.82,0ZM1218.17,568.33c1.04.8,1.46,1.06,1.8,1.4,32.74,32.63,65.49,65.25,98.2,97.91,35.47,35.43,70.81,70.97,106.36,106.32,10.67,10.61,23.91,16.21,38.94,16.54,31.95.71,58.05-25.08,58.09-57.39.1-100.34.04-200.68.03-301.02,0-12.2-3.66-23.35-10.52-33.33-19.57-28.46-61.59-32.37-86.14-7.97-33.61,33.42-67.09,66.97-100.61,100.48-.71.71-1.34,1.5-1.24,1.39,24.62,24.59,49.04,48.99,73.32,73.24v-3.58c0-22.12,0-44.25,0-66.37,0-1.17-.1-2.37.11-3.5.56-3.08,2.52-4.84,5.63-4.98,3.25-.14,5.54,1.37,6.21,4.69.28,1.39.28,2.85.28,4.27.01,32.01.01,64.03,0,96.04,0,1.25-.12,2.51-.2,4.3-1.18-1.03-1.96-1.65-2.66-2.35-33.17-33.12-66.33-66.24-99.49-99.37-34.45-34.42-68.91-68.83-103.36-103.25-8.74-8.73-19.28-14.32-31.33-16.36-35.03-5.93-66.49,21.02-66.49,56.62,0,100.47-.01,200.94.01,301.41,0,12.35,3.8,23.62,10.98,33.54,20.54,28.38,61.35,31.51,86.25,6.71,33.31-33.17,66.52-66.43,99.77-99.66.79-.79,1.48-1.66,1.45-1.63-24.68-24.65-49.1-49.05-73.4-73.32v3.2c0,17.96,0,35.92,0,53.88,0,5.21.08,10.41-.04,15.62-.08,3.62-2.46,5.8-5.96,5.79-3.5,0-5.74-2.17-5.96-5.81-.06-1.04-.02-2.08-.02-3.12,0-30.19,0-60.39,0-90.58v-9.76Z"/>
+      </svg>
+      <div class="mark-glass" aria-hidden="true">
+        <div class="glass-rim"><img src="muzi-glass.png" alt=""></div>
+        <div class="glass-face"></div>
+      </div>
+    </div>
+    <img class="type services" style="--x:58;--w:436" src="cover-services.svg" alt="商业美陈 COMMERCIAL ART DISPLAY、IP主题展 IP ART DISPLAY、娱乐空间 ENTERTAINMENT SPACE、城市嘉年华 CITY CARNIVAL、商业软装 COMMERCIAL DESIGN">
+    <img class="type company" style="--x:1195;--w:674" src="cover-company.svg" alt="苏州木子邑文化传播有限公司 SUZHOU MUZIYI CULTURE Communication Co., Ltd 2027">
+  <h1 class="headline">
+    <span class="discover"><img src="discover.png" alt="发现" draggable="false"></span>
+    <span class="fun"><img src="fun.png" alt="有趣" draggable="false"></span>
+    <span class="world"><img src="world.png" alt="的世界" draggable="false"></span>
+  </h1>
+  <div class="muzi-name"><img src="data:image/png;base64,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" alt="木子文化" draggable="false"></div>
+  </div></div>
+  <footer class="closing">
+    <div>苏州木子邑文化传播有限公司<small>© 2018 Muzi Culture. All rights reserved.</small></div>
+    <nav aria-label="页尾导航">
+      <a href="#about">About Us</a>
+      <a href="#partners">Partners</a>
+      <a href="#products">Products</a>
+    </nav>
+    <button class="return-top" type="button" aria-label="返回顶部">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
+        <path d="M12 21V3M4.5 10.5 12 3l7.5 7.5"/>
+      </svg>
+    </button>
+  </footer>
+  <script src="atmosphere-video.js?v=footer"></script>
+  <script src="hero-orbits.js?v=axis2"></script>
+  <script src="brand-motion.js?v=rgb2"></script>
+  <script src="logo-lens.js?v=glass"></script>
+  <script src="rim-light.js"></script>
+
+  <script src="gather.js"></script>
+  <script src="about.js"></script>
+  <script src="brand-ball.js"></script>
+  <img hidden id="commercial-wrap" data-jacket="display-wrap.jpg" alt="">
+  <img hidden id="ip-show-wrap" data-jacket="ip-show-wrap.jpg" alt="">
+  <img hidden id="playzone-wrap" data-jacket="playzone-wrap.jpg" alt="">
+  <img hidden id="carnival-wrap" data-jacket="carnival-wrap.jpg" alt="">
+  <img hidden id="decor-wrap" data-jacket="decor-wrap.jpg" alt="">
+  <script src="volumes.js?v=decor"></script>
+</body>
+</html>
+
+
+
+
